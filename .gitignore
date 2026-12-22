@@ -1,0 +1,19 @@
+# 运行期日志（严禁提交含真实来源 IP 的生产/实验访问日志）
+nginx/logs/*
+!nginx/logs/.gitkeep
+*.log
+!scripts/sample_access.log
+
+# 环境变量与密钥文件
+.env
+.env.*
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+
+# Python / 系统临时文件
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

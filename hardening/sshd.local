@@ -1,0 +1,8 @@
+# /etc/fail2ban/jail.d/sshd.local
+# Ubuntu 24.04 云镜像默认不安装 rsyslog（无 /var/log/auth.log），需搭配 python3-systemd 指定 systemd 后端
+[sshd]
+enabled = true
+backend = systemd
+findtime = 10m
+maxretry = 5
+bantime = 1h
