@@ -1,0 +1,20 @@
+groups:
+  - name: ops-monitor-alerts
+    rules:
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx 服务不可用 ({{ $labels.instance }})"
+          description: "nginx-exporter 连续 30 秒无法采集 Nginx stub_status，请检查 ops-nginx 容器状态。"
+
+      - alert: HostHighCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "宿主机 CPU 使用率过高 ({{ $labels.instance }})"
+          description: "宿主机最近 2 分钟平均 CPU 使用率超过 80%（当前值: {{ $value | printf \"%.1f\" }}%），已持续 1 分钟。"
