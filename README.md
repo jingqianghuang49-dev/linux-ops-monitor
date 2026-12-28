@@ -147,7 +147,16 @@ Grafana 从[配置目录](grafana/provisioning)加载数据源 `Ops Monitor Prom
 
 ## 自动化测试
 
-[Monitoring CI](.github/workflows/ci.yml) 在推送、拉取请求或手动触发时运行。使用 Linux、Python 3、Docker 和 Compose 2.24.4 及以上版本，从仓库根目录执行相同的测试：
+[Monitoring CI](.github/workflows/ci.yml) 在推送、拉取请求或手动触发时并行运行两个任务。两项都通过，整次工作流才会成功。
+
+| 任务 | 验收内容 |
+| --- | --- |
+| `test` | 日志分析、Webhook、基础栈的告警规则和 Grafana 查询 |
+| `QuickPizza canary drill` | [灰度演练](drills/canary/README.md)仅让灰度组出现 502，核对告警送达、路由回滚和恢复通知 |
+
+在 GitHub 的 **Actions → Monitoring CI → 具体运行 → Summary** 查看本次演练的分组失败率和事件时间线。上方复盘图保留的是一次本地实测。
+
+本地使用 Linux、Python 3.9+、Docker 和 Compose 2.24.4 及以上版本。从仓库根目录运行基础测试，再按[演练手册](drills/canary/README.md#本地复现)单独复现灰度故障。
 
 ```bash
 python3 -m unittest discover -s tests -v

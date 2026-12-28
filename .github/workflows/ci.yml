@@ -20,3 +20,29 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Validate configuration, alert rules and provisioned dashboards
         run: bash tests/integration.sh
+
+  canary:
+    name: QuickPizza canary drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the isolated stack and pull missing images
+        shell: bash
+        run: |
+          docker compose -f drills/canary/compose.yml config -q
+          docker compose -f drills/canary/compose.yml config --images | sort -u |
+          while IFS= read -r image; do
+            docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+          done
+      - name: Verify partial 502s, alert delivery and rollback
+        run: python3 drills/canary/run.py --report "$RUNNER_TEMP/canary.json"
+      - name: Summarize the verified drill
+        run: python3 drills/canary/summary.py "$RUNNER_TEMP/canary.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain a failed check
+        if: failure()
+        run: |
+          echo '### QuickPizza 灰度演练未通过' >> "$GITHUB_STEP_SUMMARY"
+          echo '查看首个失败步骤。镜像准备失败时，演练尚未启动。演练中断时，请检查最后一个探针记录和清理日志。' >> "$GITHUB_STEP_SUMMARY"

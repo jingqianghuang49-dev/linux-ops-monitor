@@ -9,8 +9,11 @@
 准备 Linux 或 WSL2、Python 3.9+、Docker Engine 和 Compose V2。先确认 Docker 连接的是本机 Unix socket。从仓库根目录执行以下命令，基础栈可以保持原状。
 
 ```bash
-# 缺镜像时先下载。演练本身只用本地缓存。
-docker compose -f drills/canary/compose.yml pull
+# 首次使用时下载缺少的镜像。已有镜像直接复用。
+docker compose -f drills/canary/compose.yml config --images | sort -u |
+while IFS= read -r image; do
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image" || exit 1
+done
 python3 drills/canary/run.py
 ```
 
@@ -20,6 +23,15 @@ python3 drills/canary/run.py
 - 独立 [QuickPizza](https://github.com/grafana/quickpizza) 实例处理真实首页请求。探针每轮带着 `X-Cohort` 请求头发出 3 个正常请求和 1 个灰度请求。HTTP 200 的内容还必须包含 QuickPizza 标记。
 - 两个 Nginx 上游起初都指向 `pizza:3333`。故障仅修改临时 Nginx 容器内的灰度端口为 `3999`，经 `nginx -t` 后平滑加载。收到触发通知后，脚本切回 `3333`，再等待恢复通知和完整的零错误窗口。
 - 这里使用固定的合成流量模拟分组，用同一个后端隔离路由变量。25% 代表本次探测请求中的比例，不能据此推算真实用户数。实验没有模拟支付、数据写入或多副本扩缩容。
+
+## GitHub Actions 验收
+
+[Monitoring CI](../../.github/workflows/ci.yml) 中的 `QuickPizza canary drill` 在独立的 Ubuntu 运行器上执行同一份 `run.py`。演练使用内部网络和临时数据卷，无需外部节点、邮件账号或仓库密钥。
+
+- **通过** · Summary 展示本轮实测的分组请求数、502 比例、首次失败、告警送达、请求恢复和恢复通知时间。比较不同运行时，请以每次的实际采样轮数为准。
+- **失败** · 打开任务中首个失败的步骤。镜像准备失败先查镜像可用性。演练失败先看规则测试输出或最后一个探针记录，再核对是否出现 `Cleaned up`。任一步骤失败都会使任务失败。
+
+逐轮 JSON 只写入运行器临时目录，工作流只将汇总数据写入运行摘要。要在本地预览相同的 Markdown，可用上方的 `--report` 命令生成新报告，再运行 `python3 drills/canary/summary.py /tmp/canary-502.json`。
 
 ## 现场排查
 
