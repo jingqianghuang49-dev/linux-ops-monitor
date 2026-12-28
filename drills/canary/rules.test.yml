@@ -1,0 +1,40 @@
+rule_files: [/etc/prometheus/rules.yml]
+evaluation_interval: 2s
+tests:
+  - name: a low-volume failure must not page
+    interval: 2s
+    input_series:
+      - series: 'homepage_requests_total{result="5xx"}'
+        values: '0+1x20'
+    promql_expr_test:
+      - expr: ALERTS{alertname="HomepageHigh5xx"}
+        eval_time: 30s
+        exp_samples: []
+  - name: one bad round in healthy traffic must not page
+    interval: 2s
+    input_series:
+      - series: 'homepage_requests_total{result="ok"}'
+        values: '0+8x20'
+      - series: 'homepage_requests_total{result="5xx"}'
+        values: '0x10 1x9'
+    promql_expr_test:
+      - expr: ALERTS{alertname="HomepageHigh5xx"}
+        eval_time: 32s
+        exp_samples: []
+  - name: a sustained 25 percent error rate fires and then clears
+    interval: 2s
+    input_series:
+      - series: 'homepage_requests_total{result="ok"}'
+        values: '0+6x30'
+      - series: 'homepage_requests_total{result="5xx"}'
+        values: '0+2x15 30x15'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="HomepageHigh5xx",alertstate="pending"})
+        eval_time: 10s
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: count(ALERTS{alertname="HomepageHigh5xx",alertstate="firing"})
+        eval_time: 24s
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: ALERTS{alertname="HomepageHigh5xx"}
+        eval_time: 50s
+        exp_samples: []

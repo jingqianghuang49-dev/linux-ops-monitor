@@ -6,6 +6,8 @@
 
 [快速开始](#快速开始) · [故障演练](#故障演练) · [架构与指标](#架构与指标) · [Grafana 看板](#grafana-看板) · [日志分析](#日志分析) · [排障笔记](#排障笔记)
 
+**进阶演练** · [Nginx 仍为 UP，为什么 1/4 的请求返回 502？](drills/canary/README.md) 用独立的 QuickPizza 环境复现一次灰度发布故障，跟踪业务告警、定位上游端口并验证回滚。无需启动下方的基础环境。
+
 ![演练时 Prometheus 显示 NginxDown 正在告警，HostHighCpuUsage 未触发](docs/images/prometheus-alert-firing.png)
 
 **一次本地演练的 Webhook 收件记录** · 2026-12-28，UTC，摘录自接收器日志
@@ -88,6 +90,14 @@ docker compose ps nginx
 | 06:49:45 | Webhook 收到 `RESOLVED` |
 
 演练结束后，若要关闭本实验栈，可在项目目录运行 `docker compose down`，保留命名卷中的数据。
+
+### 4. 进阶选做 · 灰度发布后出现部分 502
+
+如果状态页仍能正常采集，`NginxDown` 就不会触发。独立演练中的探针每轮访问 4 次 QuickPizza 首页，按正常组和灰度组分别统计。下图记录了本地一次实测，故障期间正常组 60 次请求全部成功，灰度组 20 次请求全部失败。
+
+![QuickPizza 灰度发布演练，业务请求先恢复，Prometheus 错误比例随后回落](docs/images/canary-502.png)
+
+[复现步骤与排障手册](drills/canary/README.md) · [告警规则](drills/canary/rules.yml) · [逐轮实测数据](drills/canary/evidence.csv)
 
 ## 架构与指标
 

@@ -1,0 +1,43 @@
+# Standalone lab. No published ports, external routes, or shared volumes.
+services:
+  pizza:
+    image: ghcr.io/grafana/quickpizza-local@sha256:43c33138705e78ec26a0f057e0e6144663ddb7a82a66bb7a0083245965a70244
+    mem_limit: 256m
+    cpus: 0.6
+  edge:
+    image: nginx:alpine
+    depends_on: [pizza]
+    volumes:
+      - ./edge.conf:/lab/edge.conf:ro
+    command: ["sh", "-ec", "sed 's/CANARY_PORT/3333/' /lab/edge.conf > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
+  exporter:
+    image: nginx/nginx-prometheus-exporter:latest
+    depends_on: [edge]
+    command: ["--nginx.scrape-uri=http://edge:8080/stub_status"]
+  probe:
+    image: python:3.12-alpine
+    depends_on: [edge]
+    volumes:
+      - ./probe.py:/probe.py:ro
+    command: ["python", "-u", "/probe.py"]
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - ./rules.test.yml:/etc/prometheus/rules.test.yml:ro
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=1h"]
+  alertmanager:
+    image: prom/alertmanager:latest
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--cluster.listen-address="]
+  alert-webhook:
+    image: python:3.12-alpine
+    volumes:
+      - ../../scripts/webhook_receiver.py:/receiver.py:ro
+    command: ["python", "-u", "/receiver.py"]
+
+networks:
+  default:
+    internal: true

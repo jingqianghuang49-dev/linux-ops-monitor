@@ -1,0 +1,14 @@
+groups:
+  - name: homepage
+    rules:
+      - record: homepage:requests:increase16s
+        expr: sum(increase(homepage_requests_total[16s]))
+      - record: homepage:errors:ratio16s
+        expr: sum(increase(homepage_requests_total{result="5xx"}[16s])) / homepage:requests:increase16s
+      - alert: HomepageHigh5xx
+        expr: homepage:errors:ratio16s > 0.10 and homepage:requests:increase16s >= 24
+        for: 8s
+        labels:
+          severity: critical
+        annotations:
+          summary: "QuickPizza 首页 5xx 比例持续超过 10%"
