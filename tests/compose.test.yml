@@ -1,0 +1,38 @@
+# Merge with docker-compose.yml using Compose >= 2.24.4 and a unique -p.
+services:
+  nginx:
+    container_name: ${COMPOSE_PROJECT_NAME}-nginx
+    restart: "no"
+    ports: !override ["127.0.0.1::80"]
+    volumes:
+      - /var/log/nginx
+  nginx-exporter:
+    container_name: ${COMPOSE_PROJECT_NAME}-nginx-exporter
+    restart: "no"
+  node-exporter:
+    container_name: ${COMPOSE_PROJECT_NAME}-node-exporter
+    restart: "no"
+    volumes:
+      - /:/rootfs:ro
+  alert-webhook:
+    container_name: ${COMPOSE_PROJECT_NAME}-webhook
+    restart: "no"
+  alertmanager:
+    container_name: ${COMPOSE_PROJECT_NAME}-alertmanager
+    restart: "no"
+    ports: !reset []
+  prometheus:
+    container_name: ${COMPOSE_PROJECT_NAME}-prometheus
+    restart: "no"
+    ports: !override ["127.0.0.1::9090"]
+    volumes:
+      - ./tests/alerts.test.yml:/etc/prometheus/alerts.test.yml:ro
+  grafana:
+    container_name: ${COMPOSE_PROJECT_NAME}-grafana
+    restart: "no"
+    ports: !override ["127.0.0.1::3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${OPS_TEST_PASSWORD:?Set a temporary password}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"

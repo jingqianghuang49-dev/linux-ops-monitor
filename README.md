@@ -41,7 +41,7 @@ docker compose ps
 | [Prometheus Alerts](http://127.0.0.1:9090/alerts) | 已加载 `NginxDown` 和 `HostHighCpuUsage` 两条规则 |
 | [Alertmanager](http://127.0.0.1:9093/) | 页面可访问，正常基线下没有活动告警 |
 
-[查看采集目标实测截图](docs/images/prometheus-targets.png) · [配置 Grafana](#grafana-看板)
+[查看采集目标实测截图](docs/images/prometheus-targets.png) · [打开自动配置的看板](#grafana-看板) · [本地运行 CI](#自动化测试)
 
 只想先试 Python？直接用仓库里的[示例日志](#日志分析)，无需启动容器。
 
@@ -120,14 +120,33 @@ docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmana
 
 ## Grafana 看板
 
-打开 [Grafana](http://127.0.0.1:3000/)，首次使用时手动添加 Prometheus 数据源，地址填 `http://prometheus:9090`。Grafana 容器通过 Compose 服务名找到 Prometheus。导入以下社区仪表盘时，选择刚添加的数据源。
+首次运行 `docker compose up -d` 后，登录 [Grafana](http://127.0.0.1:3000/)，在 **Dashboards → Ops Monitor** 中打开以下两张看板。首次启动时，速率图需要至少两次采样才有数据。
 
-| 仪表盘 | 导入 ID | 观察重点 |
+| 自动加载的看板 | 实测截图 | 观察重点 |
 | --- | --- | --- |
-| [NGINX Exporter](docs/images/grafana-nginx-exporter.jpg) | `12708` | 状态、连接数、请求量 |
-| [Node Exporter Full](docs/images/grafana-node-exporter.png) | `1860` | CPU、内存、文件系统 |
+| [Linux · 主机资源](http://127.0.0.1:3000/d/ops-linux/linux) | [查看截图](docs/images/ops-linux.png) | CPU、内存、根分区、负载与网络吞吐 |
+| [Nginx · 流量与采集](http://127.0.0.1:3000/d/ops-nginx/nginx) | [查看截图](docs/images/ops-nginx.png) | 对比 Exporter 和状态页的可用性，观察请求速率与连接状态 |
 
-![Grafana 中的 Nginx 状态与连接趋势](docs/images/grafana-nginx-exporter.jpg)
+![本地测试流量上升后回落，Exporter 和 Nginx 状态页均为 UP](docs/images/ops-nginx.png)
+
+Grafana 从[配置目录](grafana/provisioning)加载数据源 `Ops Monitor Prometheus`，通过 `http://prometheus:9090` 在容器网络中查询 Prometheus。两张[看板](grafana/dashboards)固定引用 UID `ops-prometheus`，每 15 秒刷新。要自定义看板，请编辑 JSON 或另存为副本。已有部署升级前先备份 Grafana 数据卷，确认同名数据源和 UID 没有冲突，再执行 `docker compose up -d --no-deps grafana` 应用新挂载。
+
+在 WSL2 中，主机指标反映 Docker 所在的 Linux 环境。CPU 图按非空闲 CPU 时间占总采样 CPU 时间的比例计算，以适应虚拟化环境的计时偏差。现有 CPU 告警按空闲时间速率计算，两者可能有差异。
+
+需要更多细节时，可手动导入社区看板 [Node Exporter Full · 1860](docs/images/grafana-node-exporter.png) 和 [NGINX Exporter · 12708](docs/images/grafana-nginx-exporter.jpg)，选择自动创建的数据源。
+
+## 自动化测试
+
+[Monitoring CI](.github/workflows/ci.yml) 在推送、拉取请求或手动触发时运行。使用 Linux、Python 3、Docker 和 Compose 2.24.4 及以上版本，从仓库根目录执行相同的测试：
+
+```bash
+python3 -m unittest discover -s tests -v
+bash tests/integration.sh
+```
+
+- Python 测试覆盖示例日志、异常请求行，以及 Webhook 接收触发和恢复通知。
+- 集成测试校验 Compose、Nginx、Prometheus、Alertmanager 配置，用合成时间序列验证告警状态，再通过 Grafana 逐条执行看板查询，检查实际返回值。
+- [测试覆盖配置](tests/compose.test.yml) 使用独立项目名、临时卷和随机回环端口。测试时根文件系统以普通只读方式挂载，兼容挂载传播模式为 private 的运行器。退出时清理本轮测试资源。
 
 ## 日志分析
 

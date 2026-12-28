@@ -1,0 +1,13 @@
+apiVersion: 1
+
+datasources:
+  - name: Ops Monitor Prometheus
+    uid: ops-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    # Preserve any default that the user has already configured.
+    isDefault: false
+    editable: false
+    jsonData:
+      timeInterval: 15s

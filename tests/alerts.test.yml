@@ -1,0 +1,38 @@
+rule_files:
+  - /etc/prometheus/rules/alerts.yml
+
+evaluation_interval: 15s
+tests:
+  - name: Nginx scrape failure is debounced, fires, then recovers
+    interval: 15s
+    input_series:
+      - series: 'nginx_up{instance="nginx-exporter:9113",job="nginx-exporter"}'
+        values: '1 0 0 0 1'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="NginxDown",alertstate="pending"})
+        eval_time: 30s
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: count(ALERTS{alertname="NginxDown",alertstate="firing",severity="critical"})
+        eval_time: 45s
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: ALERTS{alertname="NginxDown"}
+        eval_time: 1m
+        exp_samples: []
+  - name: High CPU must persist for a minute
+    interval: 15s
+    input_series:
+      - series: 'node_cpu_seconds_total{instance="node-exporter:9100",cpu="0",mode="idle"}'
+        values: '0+1.5x10'
+    promql_expr_test:
+      - expr: ALERTS{alertname="HostHighCpuUsage",alertstate="firing"}
+        eval_time: 1m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="HostHighCpuUsage",alertstate="firing",severity="warning"})
+        eval_time: 1m15s
+        exp_samples:
+          - labels: '{}'
+            value: 1
