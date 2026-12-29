@@ -31,7 +31,21 @@ python3 drills/canary/run.py
 - **通过** · Summary 展示本轮实测的分组请求数、502 比例、首次失败、告警送达、请求恢复和恢复通知时间。比较不同运行时，请以每次的实际采样轮数为准。
 - **失败** · 打开任务中首个失败的步骤。镜像准备失败先查镜像可用性。演练失败先看规则测试输出或最后一个探针记录，再核对是否出现 `Cleaned up`。任一步骤失败都会使任务失败。
 
-逐轮 JSON 只写入运行器临时目录，工作流只将汇总数据写入运行摘要。要在本地预览相同的 Markdown，可用上方的 `--report` 命令生成新报告，再运行 `python3 drills/canary/summary.py /tmp/canary-502.json`。
+## 下载复盘图与报告
+
+登录 GitHub，进入 **Actions → Monitoring CI → 具体运行 → Summary**，点击“下载复盘图与离线报告”，或在 **Artifacts** 下载 `quickpizza-review-运行编号-尝试次数`。每次重跑单独命名，保留 7 天。解压后可以直接打开以下文件。
+
+- `chart.svg` 是可缩放的独立复盘图，比较每轮实际错误率与 Prometheus 的 16 秒滚动比例。
+- `report.html` 内嵌同一张图，包含影响范围、定位与回滚、改进建议。展开底部的探测数据查看逐轮结果，离线也能使用。
+
+只有演练通过且两份文件都生成后才上传。原始 JSON 留在运行器临时目录，上传清单仅包含上述两份文件。若生成或上传失败，任务也会失败。仓库中的示例图和 CSV 不随运行更新。
+
+本地使用上方 `--report` 生成的 JSON 复现同一份报告。输出目录须尚不存在，生成过程只使用 Python 标准库，无需重启演练。
+
+```bash
+python3 drills/canary/report.py /tmp/canary-502.json /tmp/canary-review
+python3 drills/canary/summary.py /tmp/canary-502.json
+```
 
 ## 现场排查
 

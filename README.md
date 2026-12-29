@@ -154,7 +154,7 @@ Grafana 从[配置目录](grafana/provisioning)加载数据源 `Ops Monitor Prom
 | `test` | 日志分析、Webhook、基础栈的告警规则和 Grafana 查询 |
 | `QuickPizza canary drill` | [灰度演练](drills/canary/README.md)仅让灰度组出现 502，核对告警送达、路由回滚和恢复通知 |
 
-在 GitHub 的 **Actions → Monitoring CI → 具体运行 → Summary** 查看本次演练的分组失败率和事件时间线。上方复盘图保留的是一次本地实测。
+在 GitHub 的 **Actions → Monitoring CI → 具体运行 → Summary** 查看本轮失败率和事件时间线。登录 GitHub 后，可从摘要里的下载链接或 **Artifacts** 中的 `quickpizza-review-运行编号-尝试次数` 下载 [SVG 复盘图与离线 HTML 报告](drills/canary/README.md#下载复盘图与报告)。压缩包保留 7 天。上方复盘图保留的是一次本地实测。
 
 本地使用 Linux、Python 3.9+、Docker 和 Compose 2.24.4 及以上版本。从仓库根目录运行基础测试，再按[演练手册](drills/canary/README.md#本地复现)单独复现灰度故障。
 

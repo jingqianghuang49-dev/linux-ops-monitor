@@ -39,10 +39,29 @@ jobs:
           done
       - name: Verify partial 502s, alert delivery and rollback
         run: python3 drills/canary/run.py --report "$RUNNER_TEMP/canary.json"
+      - name: Generate the offline report and chart
+        run: |
+          python3 drills/canary/report.py "$RUNNER_TEMP/canary.json" "$RUNNER_TEMP/canary-review"
+          test -s "$RUNNER_TEMP/canary-review/chart.svg"
+          test -s "$RUNNER_TEMP/canary-review/report.html"
+      - name: Upload the verified canary review
+        id: review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quickpizza-review-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/canary-review/chart.svg
+            ${{ runner.temp }}/canary-review/report.html
+          retention-days: 7
+          if-no-files-found: error
       - name: Summarize the verified drill
-        run: python3 drills/canary/summary.py "$RUNNER_TEMP/canary.json" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REVIEW_URL: ${{ steps.review.outputs.artifact-url }}
+        run: |
+          python3 drills/canary/summary.py "$RUNNER_TEMP/canary.json" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n[下载复盘图与离线报告（ZIP，保留 7 天）](%s)\n' "$REVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
       - name: Explain a failed check
         if: failure()
         run: |
-          echo '### QuickPizza 灰度演练未通过' >> "$GITHUB_STEP_SUMMARY"
-          echo '查看首个失败步骤。镜像准备失败时，演练尚未启动。演练中断时，请检查最后一个探针记录和清理日志。' >> "$GITHUB_STEP_SUMMARY"
+          echo '### QuickPizza 任务未完成' >> "$GITHUB_STEP_SUMMARY"
+          echo '查看首个失败步骤。若演练已通过，请检查报告生成或上传步骤。若演练中断，请检查探针记录和清理日志。' >> "$GITHUB_STEP_SUMMARY"
